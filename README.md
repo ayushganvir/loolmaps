@@ -58,6 +58,22 @@ python3 scripts/loolmaps.py run-worker --index 2 --count 3 --scraper-bin ../goog
 
 Each worker skips cities that already have a cleaned CSV.
 
+On macOS, use LaunchAgent plists if the workers must keep running after the terminal/chat session ends:
+
+```bash
+launchctl bootstrap gui/$(id -u) launch/com.loolmaps.worker0.plist
+launchctl bootstrap gui/$(id -u) launch/com.loolmaps.worker1.plist
+launchctl bootstrap gui/$(id -u) launch/com.loolmaps.worker2.plist
+```
+
+Stop them with:
+
+```bash
+launchctl bootout gui/$(id -u) launch/com.loolmaps.worker0.plist
+launchctl bootout gui/$(id -u) launch/com.loolmaps.worker1.plist
+launchctl bootout gui/$(id -u) launch/com.loolmaps.worker2.plist
+```
+
 ## Refresh Outputs
 
 ```bash

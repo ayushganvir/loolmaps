@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.loolmaps.worker1</string>
+  <key>WorkingDirectory</key>
+  <string>/Users/ayushganvir/Documents/Codex/2026-05-10/lets-try-remotion-https-www-remotion/loolmaps</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/python3</string>
+    <string>scripts/loolmaps.py</string>
+    <string>run-worker</string>
+    <string>--index</string>
+    <string>1</string>
+    <string>--count</string>
+    <string>3</string>
+    <string>--scraper-bin</string>
+    <string>../google-maps-scraper/google-maps-scraper</string>
+  </array>
+  <key>StandardOutPath</key>
+  <string>/Users/ayushganvir/Documents/Codex/2026-05-10/lets-try-remotion-https-www-remotion/loolmaps/logs/launch-worker-1.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/ayushganvir/Documents/Codex/2026-05-10/lets-try-remotion-https-www-remotion/loolmaps/logs/launch-worker-1.err</string>
+  <key>RunAtLoad</key>
+  <true/>
+</dict>
+</plist>
