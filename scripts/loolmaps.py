@@ -331,13 +331,25 @@ def excel_col(index: int) -> str:
     return result
 
 
+def clean_xml_text(value: str) -> str:
+    return "".join(
+        char
+        for char in value
+        if char in "\t\n\r" or ord(char) >= 0x20
+    )
+
+
+def xml_attr(value: str) -> str:
+    return html.escape(clean_xml_text(value), quote=True)
+
+
 def sheet_xml(rows: list[list[str]]) -> str:
     xml_rows = []
     for r_idx, row in enumerate(rows, start=1):
         cells = []
         for c_idx, value in enumerate(row, start=1):
             ref = f"{excel_col(c_idx - 1)}{r_idx}"
-            value = "" if value is None else str(value)
+            value = clean_xml_text("" if value is None else str(value))
             cells.append(f'<c r="{ref}" t="inlineStr"><is><t>{html.escape(value)}</t></is></c>')
         xml_rows.append(f'<row r="{r_idx}">{"".join(cells)}</row>')
     dimension = f"A1:{excel_col(len(CLEAN_FIELDS)-1)}{max(len(rows), 1)}"
@@ -350,30 +362,82 @@ def sheet_xml(rows: list[list[str]]) -> str:
 </worksheet>'''
 
 
+def sheet_name(value: str, used: set[str]) -> str:
+    cleaned = re.sub(r"[\[\]:*?/\\]", "-", value).strip() or "Sheet"
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    base = cleaned[:31]
+    name = base
+    suffix = 2
+    while name in used:
+        suffix_text = f" {suffix}"
+        name = f"{base[:31-len(suffix_text)]}{suffix_text}"
+        suffix += 1
+    used.add(name)
+    return name
+
+
+def rows_for_city(rows: list[dict[str, str]], city: City) -> list[dict[str, str]]:
+    city_rows = [
+        row
+        for row in rows
+        if row.get("state") == city.state and row.get("city") == city.city
+    ]
+    city_rows.sort(key=sort_key)
+    return city_rows
+
+
+def matrix_for_rows(rows: list[dict[str, str]]) -> list[list[str]]:
+    return [CLEAN_FIELDS] + [[row.get(field, "") for field in CLEAN_FIELDS] for row in rows]
+
+
 def write_xlsx(rows: list[dict[str, str]]) -> Path:
     path = EXPORT_ROOT / "hospital_clinic_leads_master.xlsx"
-    matrix = [CLEAN_FIELDS] + [[row.get(field, "") for field in CLEAN_FIELDS] for row in rows]
+    used_names: set[str] = set()
+    sheets: list[tuple[str, list[list[str]]]] = [
+        (sheet_name("Top Leads", used_names), matrix_for_rows(rows)),
+    ]
+    for city in CITIES:
+        city_rows = rows_for_city(rows, city)
+        if not city_rows:
+            continue
+        sheets.append((sheet_name(city.city, used_names), matrix_for_rows(city_rows)))
+
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("[Content_Types].xml", '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        worksheet_overrides = "\n".join(
+            f'  <Override PartName="/xl/worksheets/sheet{idx}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            for idx in range(1, len(sheets) + 1)
+        )
+        zf.writestr("[Content_Types].xml", f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+{worksheet_overrides}
 </Types>''')
         zf.writestr("_rels/.rels", '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
 </Relationships>''')
-        zf.writestr("xl/workbook.xml", '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        workbook_sheets = "\n".join(
+            f'    <sheet name="{xml_attr(name)}" sheetId="{idx}" r:id="rId{idx}"/>'
+            for idx, (name, _) in enumerate(sheets, start=1)
+        )
+        zf.writestr("xl/workbook.xml", f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheets><sheet name="Master" sheetId="1" r:id="rId1"/></sheets>
+  <sheets>
+{workbook_sheets}
+  </sheets>
 </workbook>''')
-        zf.writestr("xl/_rels/workbook.xml.rels", '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        workbook_rels = "\n".join(
+            f'  <Relationship Id="rId{idx}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{idx}.xml"/>'
+            for idx in range(1, len(sheets) + 1)
+        )
+        zf.writestr("xl/_rels/workbook.xml.rels", f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+{workbook_rels}
 </Relationships>''')
-        zf.writestr("xl/worksheets/sheet1.xml", sheet_xml(matrix))
+        for idx, (_, matrix) in enumerate(sheets, start=1):
+            zf.writestr(f"xl/worksheets/sheet{idx}.xml", sheet_xml(matrix))
     return path
 
 
