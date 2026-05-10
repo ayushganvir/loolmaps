@@ -28,7 +28,19 @@ Rows are sorted by `review_count` descending, then `avg_review` descending.
 
 ## Setup
 
-Build or download `google-maps-scraper`, then point LOL Maps to the binary.
+The easiest setup is the shell helper:
+
+```bash
+./scripts/setup.sh install
+```
+
+That clones and builds `google-maps-scraper` into `.deps/` if a scraper binary is not already configured.
+
+If you already have a scraper binary, pass it with `SCRAPER_BIN`:
+
+```bash
+SCRAPER_BIN=/path/to/google-maps-scraper ./scripts/setup.sh start
+```
 
 In this workspace the binary is already available at:
 
@@ -43,41 +55,42 @@ No Google API key is required. Email extraction is enabled, so each run also vis
 If you already ran jobs in the Web UI, seed completed CSVs:
 
 ```bash
-python3 scripts/loolmaps.py seed-from-web --web-data ../google-maps-scraper/gmapsdata
+WEB_DATA=../google-maps-scraper/gmapsdata ./scripts/setup.sh seed
 ```
 
 ## Run Three CLI Workers
 
-Start three terminals, or run these in the background:
+Start three macOS LaunchAgent workers:
 
 ```bash
-python3 scripts/loolmaps.py run-worker --index 0 --count 3 --scraper-bin ../google-maps-scraper/google-maps-scraper
-python3 scripts/loolmaps.py run-worker --index 1 --count 3 --scraper-bin ../google-maps-scraper/google-maps-scraper
-python3 scripts/loolmaps.py run-worker --index 2 --count 3 --scraper-bin ../google-maps-scraper/google-maps-scraper
+SCRAPER_BIN=../google-maps-scraper/google-maps-scraper ./scripts/setup.sh start
 ```
 
 Each worker skips cities that already have a cleaned CSV.
 
-On macOS, use LaunchAgent plists if the workers must keep running after the terminal/chat session ends:
-
-```bash
-launchctl bootstrap gui/$(id -u) launch/com.loolmaps.worker0.plist
-launchctl bootstrap gui/$(id -u) launch/com.loolmaps.worker1.plist
-launchctl bootstrap gui/$(id -u) launch/com.loolmaps.worker2.plist
-```
-
 Stop them with:
 
 ```bash
-launchctl bootout gui/$(id -u) launch/com.loolmaps.worker0.plist
-launchctl bootout gui/$(id -u) launch/com.loolmaps.worker1.plist
-launchctl bootout gui/$(id -u) launch/com.loolmaps.worker2.plist
+./scripts/setup.sh stop
+```
+
+Check progress:
+
+```bash
+./scripts/setup.sh status
+./scripts/setup.sh logs
+```
+
+For a fresh local setup that installs, seeds old Web UI data, and starts workers:
+
+```bash
+WEB_DATA=../google-maps-scraper/gmapsdata ./scripts/setup.sh all
 ```
 
 ## Refresh Outputs
 
 ```bash
-python3 scripts/loolmaps.py export
+./scripts/setup.sh export
 ```
 
 Outputs:
@@ -93,7 +106,7 @@ exports/hospital_clinic_leads_master.xlsx
 ## Check Status
 
 ```bash
-python3 scripts/loolmaps.py status
+./scripts/setup.sh status
 ```
 
 ## Concurrency Guidance

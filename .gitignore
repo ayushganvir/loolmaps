@@ -3,5 +3,7 @@ data/clean/
 exports/
 logs/
 tmp/
+.deps/
+launch/generated/
 .DS_Store
 __pycache__/
