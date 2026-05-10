@@ -1,0 +1,7 @@
+data/raw/
+data/clean/
+exports/
+logs/
+tmp/
+.DS_Store
+__pycache__/
